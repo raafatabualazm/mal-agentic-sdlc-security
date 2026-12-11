@@ -4,8 +4,8 @@ import re
 import time
 from typing import Optional
 
-from api.llm_router import call_llm_json
-from api.models import LLMRuntimeConfig, PromptCategoryFlag, PromptRiskResult
+from mal_core.llm_router import call_llm_json
+from mal_core.models import LLMRuntimeConfig, PromptCategoryFlag, PromptRiskResult
 
 
 _PROMPT_RULES: list[dict[str, object]] = [

@@ -4,8 +4,8 @@ import json
 import time
 from typing import Any, Optional
 
-from api.llm_router import call_llm_json
-from api.models import (
+from mal_core.llm_router import call_llm_json
+from mal_core.models import (
     LLMRuntimeConfig,
     PromptRiskResult,
     RawScanFinding,

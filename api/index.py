@@ -16,21 +16,21 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-from api.codegen import prepare_code_artifact
-from api.llm_router import active_router_status
-from api.models import (
+from mal_core.codegen import prepare_code_artifact
+from mal_core.llm_router import active_router_status
+from mal_core.models import (
     CodeGenRequest,
     LLMRuntimeConfig,
     PipelineRunRequest,
     PipelineRunResponse,
     PromptCheckRequest,
 )
-from api.policy_gate import evaluate_merge_gate
-from api.prod_signal import build_production_signal
-from api.prompt_guard import classify_prompt
-from api.scanner import get_scanner_versions, run_security_scan
-from api.scenarios import list_scenarios
-from api.triage_agent import run_triage_agent
+from mal_core.policy_gate import evaluate_merge_gate
+from mal_core.prod_signal import build_production_signal
+from mal_core.prompt_guard import classify_prompt
+from mal_core.scanner import get_scanner_versions, run_security_scan
+from mal_core.scenarios import list_scenarios
+from mal_core.triage_agent import run_triage_agent
 
 app = FastAPI(
     title="Mal AI-Native Secure SDLC Pipeline",

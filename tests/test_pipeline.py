@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from api.index import app
-from api.scenarios import SCENARIOS
+from mal_core.scenarios import SCENARIOS
 
 client = TestClient(app)
 

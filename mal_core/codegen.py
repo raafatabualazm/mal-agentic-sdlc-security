@@ -5,8 +5,8 @@ import re
 import time
 from typing import Optional
 
-from api.llm_router import call_llm_text
-from api.models import CodeArtifactResult, LLMRuntimeConfig, PromptRiskResult
+from mal_core.llm_router import call_llm_text
+from mal_core.models import CodeArtifactResult, LLMRuntimeConfig, PromptRiskResult
 
 
 def _detect_language(filename: str) -> str:

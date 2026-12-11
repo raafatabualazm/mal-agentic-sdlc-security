@@ -9,7 +9,7 @@ from typing import Any, Optional
 
 import httpx
 
-from api.models import LLMRuntimeConfig
+from mal_core.models import LLMRuntimeConfig
 
 
 PROVIDER_DEFAULTS: dict[str, tuple[str, str]] = {

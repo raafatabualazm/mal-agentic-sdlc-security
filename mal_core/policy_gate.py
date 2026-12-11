@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timezone
 from typing import Optional
 
-from api.models import (
+from mal_core.models import (
     CodeArtifactResult,
     GateDecisionResult,
     RemediationBrief,
@@ -13,7 +13,7 @@ from api.models import (
     TriagedFinding,
     TriageSummaryJSON,
 )
-from api.scenarios import SCENARIOS
+from mal_core.scenarios import SCENARIOS
 
 
 _PLAIN_ENGLISH_GUIDES: dict[str, tuple[str, str]] = {

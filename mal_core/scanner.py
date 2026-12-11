@@ -10,7 +10,7 @@ import tempfile
 import time
 from typing import Any
 
-from api.models import RawScanFinding, ScannerToolTelemetry, ScanStageResult
+from mal_core.models import RawScanFinding, ScannerToolTelemetry, ScanStageResult
 
 
 def get_scanner_versions() -> dict[str, str]:
