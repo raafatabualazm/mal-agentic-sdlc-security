@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mal | AI-Native Secure SDLC Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <div class="brand-title">Mal Security Control Plane</div>
+          <div class="brand-subtitle">AI-Native Secure SDLC Pipeline · Autonomous Security at Machine Speed</div>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="pill pill-emerald" id="health-scanners">Bandit + detect-secrets</span>
+        <span class="pill pill-slate" id="health-llm">Checking LLM Router…</span>
+        <button class="btn btn-ghost btn-sm" id="open-llm-modal" type="button">LLM Settings (BYOK)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Scenario Selector Bar -->
+    <section class="panel scenario-panel">
+      <div class="section-header">
+        <div>
+          <h1>Agentic SDLC Security Simulator</h1>
+          <p class="muted">
+            Simulate Mal's 6-stage autonomous pipeline from developer prompt to production signal with real AST SAST (Bandit), secrets detection (detect-secrets), Islamic finance AI risk triage, and deterministic policy merge gating.
+          </p>
+        </div>
+        <div class="policy-chip">
+          <span class="dot dot-red"></span>
+          Policy <code>MAL-POL-GATE-001</code>: Critical / High → Auto-Block + Remediation Brief
+        </div>
+      </div>
+
+      <div class="scenario-grid" id="scenario-grid" role="group" aria-label="Preset Mal Banking Scenarios">
+        <!-- Populated dynamically from /api/scenarios -->
+      </div>
+    </section>
+
+    <!-- Input Studio -->
+    <section class="panel input-panel">
+      <div class="input-grid">
+        <div class="input-col">
+          <div class="field-header">
+            <label for="prompt-input">1. Developer / Coding Agent Prompt</label>
+            <span class="field-hint">Evaluated by Stage 1 LLM Prompt Risk Classifier</span>
+          </div>
+          <textarea id="prompt-input" rows="5" placeholder="Describe the feature or API endpoint you want the AI coding agent to build..."></textarea>
+
+          <div class="meta-row">
+            <div class="meta-field">
+              <label for="domain-select">Mal Service Domain</label>
+              <select id="domain-select">
+                <option value="Payments & Settlement (Murabaha)">Payments &amp; Settlement (Murabaha)</option>
+                <option value="Wealth Management & Zakat">Wealth Management &amp; Zakat</option>
+                <option value="Treasury & Sukuk Markets">Treasury &amp; Sukuk Markets</option>
+                <option value="Core Islamic Ledger (Wakalah)">Core Islamic Ledger (Wakalah)</option>
+                <option value="Identity, KYC & Onboarding">Identity, KYC &amp; Onboarding</option>
+              </select>
+            </div>
+            <div class="meta-field">
+              <label for="filename-input">Target File</label>
+              <input id="filename-input" type="text" value="murabaha_payout_service.py" />
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="guardrail-toggle" />
+              <span>Inject Stage 1 Security &amp; Shariah Guardrails before code generation</span>
+            </label>
+            <button class="btn btn-secondary btn-sm" id="btn-codegen" type="button">Generate Code from Prompt</button>
+          </div>
+        </div>
+
+        <div class="input-col">
+          <div class="field-header">
+            <label for="code-input">2. AI-Generated PR Code Snippet (or Upload File)</label>
+            <div class="upload-actions">
+              <span class="muted small" id="code-line-count">0 lines</span>
+              <label class="btn btn-ghost btn-xs upload-btn" for="file-upload">Upload .py / .js / .ts / .env</label>
+              <input id="file-upload" type="file" accept=".py,.js,.ts,.tsx,.jsx,.env,.yaml,.yml,.sql,.txt" hidden />
+            </div>
+          </div>
+          <textarea id="code-input" class="code-editor" rows="11" spellcheck="false" placeholder="Paste code here, pick a preset above, click 'Generate Code from Prompt', or upload a file..."></textarea>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="action-left">
+          <button class="btn btn-primary btn-lg" id="btn-run-pipeline" type="button">
+            Run Full 6-Stage Security Pipeline
+          </button>
+          <button class="btn btn-ghost" id="btn-clear-custom" type="button">Custom Blank Input</button>
+        </div>
+        <div class="run-meta muted small" id="run-summary-meta">
+          Ready — select any scenario or paste code and click Run.
+        </div>
+      </div>
+    </section>
+
+    <!-- 6-Stage Horizontal Pipeline Stepper -->
+    <section class="stepper-wrapper" aria-label="6-Stage Security Pipeline Status">
+      <div class="stepper" id="pipeline-stepper">
+        <button class="stage-node" data-target="panel-stage-1" id="node-1" type="button">
+          <div class="stage-num">Stage 1</div>
+          <div class="stage-name">Prompt Intake</div>
+          <div class="stage-badge badge-idle" id="badge-1">IDLE</div>
+          <div class="stage-latency" id="lat-1">—</div>
+        </button>
+        <div class="stage-arrow">→</div>
+        <button class="stage-node" data-target="panel-stage-2" id="node-2" type="button">
+          <div class="stage-num">Stage 2</div>
+          <div class="stage-name">AI Code Gen</div>
+          <div class="stage-badge badge-idle" id="badge-2">IDLE</div>
+          <div class="stage-latency" id="lat-2">—</div>
+        </button>
+        <div class="stage-arrow">→</div>
+        <button class="stage-node" data-target="panel-stage-3" id="node-3" type="button">
+          <div class="stage-num">Stage 3</div>
+          <div class="stage-name">Security Scan</div>
+          <div class="stage-badge badge-idle" id="badge-3">IDLE</div>
+          <div class="stage-latency" id="lat-3">—</div>
+        </button>
+        <div class="stage-arrow">→</div>
+        <button class="stage-node" data-target="panel-stage-4" id="node-4" type="button">
+          <div class="stage-num">Stage 4</div>
+          <div class="stage-name">Risk Triage</div>
+          <div class="stage-badge badge-idle" id="badge-4">IDLE</div>
+          <div class="stage-latency" id="lat-4">—</div>
+        </button>
+        <div class="stage-arrow">→</div>
+        <button class="stage-node" data-target="panel-stage-5" id="node-5" type="button">
+          <div class="stage-num">Stage 5</div>
+          <div class="stage-name">Merge Gate</div>
+          <div class="stage-badge badge-idle" id="badge-5">IDLE</div>
+          <div class="stage-latency" id="lat-5">—</div>
+        </button>
+        <div class="stage-arrow">→</div>
+        <button class="stage-node" data-target="panel-stage-6" id="node-6" type="button">
+          <div class="stage-num">Stage 6</div>
+          <div class="stage-name">Prod Signal</div>
+          <div class="stage-badge badge-idle" id="badge-6">IDLE</div>
+          <div class="stage-latency" id="lat-6">—</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Results Area (Hidden until first run) -->
+    <div id="results-root" class="results-root hidden">
+      <!-- Stage 5 Prominent Gate Decision Banner (Pinned near top for executive visibility) -->
+      <section class="panel gate-panel" id="panel-stage-5">
+        <div class="gate-banner" id="gate-banner">
+          <div class="gate-banner-left">
+            <div class="stage-kicker">STAGE 5 · DETERMINISTIC GATED MERGE DECISION (POLICY MAL-POL-GATE-001)</div>
+            <h2 id="gate-headline">—</h2>
+            <p id="gate-subtext" class="gate-subtext">—</p>
+          </div>
+          <div class="gate-banner-right">
+            <div class="gate-stamp" id="gate-stamp">PASS</div>
+            <div class="gate-exit small mono" id="gate-receipt">Receipt: —</div>
+          </div>
+        </div>
+
+        <div id="remediation-container" class="remediation-box hidden">
+          <div class="remediation-header">
+            <div>
+              <h3>Plain-English Developer Remediation Brief</h3>
+              <p class="muted small" id="remediation-summary"></p>
+            </div>
+            <button class="btn btn-emerald" id="btn-apply-remediation" type="button">
+              Apply Secure Patch &amp; Re-Run Pipeline
+            </button>
+          </div>
+
+          <div class="islamic-callout" id="remediation-mal-context"></div>
+
+          <div class="steps-list" id="remediation-steps"></div>
+
+          <div class="patch-grid">
+            <div class="code-card">
+              <div class="code-card-head">
+                <span>Recommended Secure Code Patch</span>
+                <button class="btn btn-ghost btn-xs" id="btn-copy-patch" type="button">Copy Patch</button>
+              </div>
+              <pre class="code-pre" id="remediation-patch-code"></pre>
+            </div>
+            <div class="code-card">
+              <div class="code-card-head">
+                <span>Coding Agent Self-Healing Feedback Prompt</span>
+                <button class="btn btn-ghost btn-xs" id="btn-copy-agent-prompt" type="button">Copy Prompt</button>
+              </div>
+              <pre class="code-pre wrap-pre" id="remediation-agent-prompt"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stage 1 & Stage 2 Side-by-Side -->
+      <div class="two-col-grid">
+        <section class="panel" id="panel-stage-1">
+          <div class="panel-head">
+            <div>
+              <div class="stage-kicker">STAGE 1 · PROMPT INTAKE CLASSIFIER</div>
+              <h3>Pre-Code Prompt Risk Analysis</h3>
+            </div>
+            <span class="badge-pill" id="s1-risk-pill">—</span>
+          </div>
+
+          <div class="score-bar-wrap">
+            <div class="score-label-row">
+              <span>Prompt Risk Score</span>
+              <strong id="s1-score-val">0 / 100</strong>
+            </div>
+            <div class="score-track">
+              <div class="score-fill" id="s1-score-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <p class="body-text" id="s1-explanation"></p>
+          <div class="islamic-callout small" id="s1-islamic-precheck"></div>
+
+          <div id="s1-flags-list" class="flags-list"></div>
+
+          <details class="collapsible">
+            <summary>View Auto-Hardened Prompt (Mal Security &amp; Shariah Guardrails)</summary>
+            <pre class="code-pre wrap-pre" id="s1-hardened-prompt"></pre>
+            <button class="btn btn-secondary btn-xs mt-8" id="btn-use-hardened" type="button">
+              Load Hardened Prompt &amp; Regenerate Secure Code
+            </button>
+          </details>
+          <div class="engine-footer mono small muted" id="s1-engine"></div>
+        </section>
+
+        <section class="panel" id="panel-stage-2">
+          <div class="panel-head">
+            <div>
+              <div class="stage-kicker">STAGE 2 · AI CODE GENERATION &amp; PR ARTIFACT</div>
+              <h3>Simulated Agent Pull Request</h3>
+            </div>
+            <span class="badge-pill badge-slate" id="s2-source-mode">—</span>
+          </div>
+
+          <div class="kv-grid" id="s2-pr-meta"></div>
+
+          <div class="code-card mt-12">
+            <div class="code-card-head">
+              <span class="mono" id="s2-filename">file.py</span>
+              <span class="mono small muted" id="s2-sha">sha256: —</span>
+            </div>
+            <pre class="code-pre max-h-320" id="s2-code-preview"></pre>
+          </div>
+          <div class="engine-footer mono small muted" id="s2-engine"></div>
+        </section>
+      </div>
+
+      <!-- Stage 3: Automated Security Scan (Real SAST & Secrets Tools) -->
+      <section class="panel" id="panel-stage-3">
+        <div class="panel-head">
+          <div>
+            <div class="stage-kicker">STAGE 3 · AUTOMATED SECURITY SCAN (REAL SAST &amp; SECRETS DETECTION)</div>
+            <h3>Executed Scanner Telemetry &amp; Findings</h3>
+          </div>
+          <div class="tool-pills" id="s3-tools-bar"></div>
+        </div>
+
+        <div class="table-wrap" id="s3-findings-wrap"></div>
+
+        <details class="collapsible mt-12">
+          <summary>Inspect Raw Scanner JSON Output (Proof of Live Bandit AST &amp; detect-secrets Execution)</summary>
+          <pre class="code-pre max-h-360" id="s3-raw-json"></pre>
+        </details>
+      </section>
+
+      <!-- Stage 4: AI-Powered Risk Triage (Structured JSON Risk Summary) -->
+      <section class="panel" id="panel-stage-4">
+        <div class="panel-head">
+          <div>
+            <div class="stage-kicker">STAGE 4 · AI-POWERED RISK TRIAGE AGENT</div>
+            <h3>Structured JSON Risk Summary &amp; Islamic Finance Context</h3>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-xs" id="btn-copy-triage-json" type="button">Copy Structured JSON</button>
+            <button class="btn btn-ghost btn-xs" id="btn-download-triage-json" type="button">Download JSON</button>
+          </div>
+        </div>
+
+        <div class="triage-split">
+          <div class="triage-cards-col">
+            <div class="islamic-callout" id="s4-overall-islamic"></div>
+            <div id="s4-triaged-list" class="triage-list"></div>
+          </div>
+          <div class="triage-json-col">
+            <div class="code-card full-height">
+              <div class="code-card-head">
+                <span class="mono">triage_risk_summary.json</span>
+                <span class="small muted mono" id="s4-engine"></span>
+              </div>
+              <pre class="code-pre json-pre" id="s4-json-view"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stage 6: Production Signal -->
+      <section class="panel" id="panel-stage-6">
+        <div class="panel-head">
+          <div>
+            <div class="stage-kicker">STAGE 6 · PRODUCTION SIGNAL &amp; CONTINUOUS VALIDATION</div>
+            <h3>Post-Gate Runtime Posture &amp; Autonomous Pentesting Handoff</h3>
+          </div>
+          <span class="badge-pill" id="s6-state-pill">—</span>
+        </div>
+
+        <p class="body-text" id="s6-blast-radius"></p>
+
+        <div class="monitors-grid" id="s6-monitors-grid"></div>
+
+        <div class="two-col-grid mt-12">
+          <div class="subcard">
+            <div class="subcard-title">Autonomous AI Pentesting Agent Signal (Section 2 Integration)</div>
+            <pre class="code-pre wrap-pre" id="s6-pentest-json"></pre>
+          </div>
+          <div class="subcard">
+            <div class="subcard-title">CBUAE Sovereign WORM Audit Trail Event</div>
+            <pre class="code-pre wrap-pre" id="s6-audit-json"></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Optional BYOK LLM Settings Modal -->
+  <div class="modal-backdrop hidden" id="llm-modal" role="dialog" aria-modal="true" aria-labelledby="llm-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="llm-modal-title">LLM Intelligence Provider Settings (Optional BYOK)</h3>
+        <button class="btn btn-ghost btn-xs" id="close-llm-modal" type="button">Close</button>
+      </div>
+      <p class="muted small">
+        The prototype works out-of-the-box with zero sign-in using server environment keys or Mal's built-in deterministic security intelligence engine. Optionally configure your own API key (stored only in browser <code>sessionStorage</code>, never persisted on the server).
+      </p>
+      <div class="modal-form">
+        <label for="llm-provider">Provider</label>
+        <select id="llm-provider">
+          <option value="auto">Auto (Server Env / Built-in Fallback)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="anthropic">Anthropic (claude-3-5-haiku-latest)</option>
+          <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+          <option value="groq">Groq Open Models (llama-3.3-70b-versatile)</option>
+          <option value="openrouter">OpenRouter Open Models</option>
+          <option value="ollama">Local Ollama (http://127.0.0.1:11434)</option>
+          <option value="fallback">Force Deterministic Fallback Engine</option>
+        </select>
+
+        <label for="llm-model">Model Override (Optional)</label>
+        <input id="llm-model" type="text" placeholder="Leave blank for provider default" />
+
+        <label for="llm-key">API Key or Ollama Base URL (Session-Only)</label>
+        <input id="llm-key" type="password" placeholder="sk-... / gsk_... / AIza... / http://127.0.0.1:11434" />
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost btn-sm" id="reset-llm-settings" type="button">Reset to Auto</button>
+        <button class="btn btn-primary btn-sm" id="save-llm-settings" type="button">Save for Session</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>Mal AI-Native Secure SDLC Prototype · CBUAE IA &amp; UAE PDPL Aligned · Real Bandit AST + detect-secrets + Deterministic Merge Gate</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
