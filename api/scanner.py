@@ -356,7 +356,7 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
 
         # 3. Floating-point arithmetic on monetary / Mudarabah / Zakat / profit calculations
         if re.search(r"\bfloat\s*\(", line) and re.search(
-            r"\b(amount|principal|profit|zakat|mudarabah|murabaha|wakalah|balance|aed|rate|share)\b",
+            r"(amount|principal|profit|zakat|mudarabah|murabaha|wakalah|balance|aed|rate|share)",
             line,
             flags=re.IGNORECASE,
         ):
