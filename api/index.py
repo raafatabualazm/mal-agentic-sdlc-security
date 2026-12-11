@@ -57,9 +57,10 @@ def _extract_llm_override(
 
 
 def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Prefer platform-trusted Vercel client header; avoid blindly trusting client-spoofable leftmost X-Forwarded-For.
+    vercel_ip = request.headers.get("x-vercel-forwarded-for")
+    if vercel_ip:
+        return vercel_ip.split(",")[0].strip()
     return request.client.host if request.client else "127.0.0.1"
 
 
@@ -185,6 +186,7 @@ async def _execute_full_pipeline(
         artifact=stage_2,
         service_domain=payload.service_domain,
         scenario_id=payload.scenario_id,
+        scan_result=stage_3,
     )
 
     # Stage 6: Production Signal & Autonomous Pentest Telemetry

@@ -64,7 +64,7 @@ def build_production_signal(
         monitors = [
             {"control": "eBPF / WAF Runtime Shield", "state": "HEALTHY", "detail": f"Zero anomalous egress or PII leakage in '{service_domain}'"},
             {"control": "Shariah Ledger Invariant Watch", "state": "PASS", "detail": "Halal pool segregation & Decimal invariants verified"},
-            {"control": "PDPL PII Egress DLP", "state": "ACTIVE", "detail": "0 unmasked IBAN / Emirates ID / Zakat tokens in log stream"},
+            {"control": "Banking PII Egress DLP", "state": "ACTIVE", "detail": "0 unmasked IBAN / Emirates ID / Zakat tokens in log stream (CBUAE Consumer Protection)"},
             {"control": "CBUAE WORM Audit Sink", "state": "LOGGED", "detail": f"Receipt SHA-256 {gate.audit_receipt_sha256[:16]}..."},
         ]
         next_action = "Artifact cleared all machine-speed gates; continuous runtime telemetry and nightly autonomous pentesting active."
@@ -74,8 +74,8 @@ def build_production_signal(
         "policy_id": gate.policy_id,
         "artifact_sha256": artifact.sha256,
         "audit_receipt_sha256": gate.audit_receipt_sha256,
-        "uae_data_residency_zone": "me-central-1 (Abu Dhabi / UAE Sovereign)",
-        "retention_class": "WORM-10Y-CBUAE-IA",
+        "uae_data_residency_zone": "me-central-1 (UAE Sovereign Region)",
+        "retention_class": "WORM-10Y-TARGET (CBUAE & UAE CSC/NESA IA Aligned)",
         "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
     }
 

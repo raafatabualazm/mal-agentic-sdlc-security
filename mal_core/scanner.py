@@ -13,6 +13,19 @@ from typing import Any
 from mal_core.models import RawScanFinding, ScannerToolTelemetry, ScanStageResult
 
 
+_BANDIT_BANKING_ELEVATIONS: dict[str, tuple[str, str]] = {
+    "B608": ("CRITICAL", "Mal FinTech Policy elevates SQL injection in banking/ledger services to CRITICAL."),
+    "B602": ("CRITICAL", "Mal FinTech Policy elevates shell=True OS command execution to CRITICAL."),
+    "B605": ("CRITICAL", "Mal FinTech Policy elevates os.system shell execution to CRITICAL."),
+    "B301": ("CRITICAL", "Mal FinTech Policy elevates unsafe pickle deserialization (RCE) to CRITICAL."),
+    "B105": ("HIGH", "Mal FinTech Policy elevates hardcoded credential strings in banking services to HIGH."),
+    "B106": ("HIGH", "Mal FinTech Policy elevates hardcoded password arguments to HIGH."),
+    "B107": ("HIGH", "Mal FinTech Policy elevates hardcoded password defaults to HIGH."),
+}
+
+_SEV_RANK = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
+
+
 def get_scanner_versions() -> dict[str, str]:
     versions: dict[str, str] = {}
     try:
@@ -39,7 +52,7 @@ def get_scanner_versions() -> dict[str, str]:
     else:
         versions["gitleaks"] = "optional (enabled in Docker/Render)"
 
-    versions["mal_fintech_rules"] = "1.0.0"
+    versions["mal_fintech_rules"] = "1.1.0"
     return versions
 
 
@@ -50,8 +63,7 @@ def _line_snippet(lines: list[str], line_no: int) -> str:
 
 def _run_bandit(tmp_file: str, code_lines: list[str]) -> tuple[list[RawScanFinding], ScannerToolTelemetry, dict[str, Any]]:
     t0 = time.perf_counter()
-    versions = get_scanner_versions()
-    ver = versions.get("bandit", "unknown")
+    ver = get_scanner_versions().get("bandit", "unknown")
     findings: list[RawScanFinding] = []
     raw_json: dict[str, Any] = {}
 
@@ -75,35 +87,43 @@ def _run_bandit(tmp_file: str, code_lines: list[str]) -> tuple[list[RawScanFindi
             text=True,
             timeout=15,
         )
-        # PITFALL HANDLED: Bandit exits 0 when clean, 1 when findings are discovered, >=2 on fatal error.
+        # Bandit returns exit code 0 when clean, 1 when findings are discovered, >=2 on error.
         if proc.returncode in (0, 1) and proc.stdout.strip():
             raw_json = json.loads(proc.stdout)
             for idx, item in enumerate(raw_json.get("results", []), start=1):
                 cwe_obj = item.get("issue_cwe") or {}
                 cwe_num = cwe_obj.get("id")
                 cwe_str = f"CWE-{cwe_num}" if cwe_num else "CWE-703"
-                raw_sev = str(item.get("issue_severity", "MEDIUM")).upper()
-                test_id = str(item.get("test_id", "B000"))
 
-                # Upgrade critical exploit classes (SQLi / OS cmd injection / pickle RCE) appropriately
-                if test_id in {"B602", "B603", "B605", "B301", "B608"} and raw_sev in {"MEDIUM", "HIGH"}:
-                    effective_sev = "CRITICAL" if test_id in {"B602", "B608", "B301"} else "HIGH"
-                elif raw_sev == "HIGH":
-                    effective_sev = "HIGH"
-                elif raw_sev == "MEDIUM":
-                    effective_sev = "MEDIUM"
-                else:
-                    effective_sev = "LOW"
+                # Preserve Bandit's EXACT verbatim severity in raw_severity
+                tool_sev = str(item.get("issue_severity", "MEDIUM")).upper()
+                if tool_sev not in _SEV_RANK:
+                    tool_sev = "MEDIUM"
+
+                test_id = str(item.get("test_id", "B000"))
+                mal_sev = tool_sev
+                elevation_reason = None
+                if test_id in _BANDIT_BANKING_ELEVATIONS:
+                    cand_sev, reason = _BANDIT_BANKING_ELEVATIONS[test_id]
+                    if _SEV_RANK[cand_sev] > _SEV_RANK[tool_sev]:
+                        mal_sev = cand_sev
+                        elevation_reason = reason
 
                 line_no = int(item.get("line_number") or 1)
+                conf = str(item.get("issue_confidence", "MEDIUM")).upper()
+                if conf not in {"HIGH", "MEDIUM", "LOW"}:
+                    conf = "MEDIUM"
+
                 findings.append(
                     RawScanFinding(
                         finding_id=f"BANDIT-{test_id}-L{line_no}-{idx}",
                         tool=f"Bandit v{ver} (AST SAST)",
                         rule_id=test_id,
                         rule_name=str(item.get("test_name", "bandit_issue")),
-                        raw_severity=effective_sev,  # type: ignore[arg-type]
-                        confidence=str(item.get("issue_confidence", "MEDIUM")).upper(),  # type: ignore[arg-type]
+                        raw_severity=tool_sev,  # type: ignore[arg-type]
+                        mal_severity=mal_sev,  # type: ignore[arg-type]
+                        elevation_reason=elevation_reason,
+                        confidence=conf,  # type: ignore[arg-type]
                         cwe_id=cwe_str,
                         cwe_link=cwe_obj.get("link") or item.get("more_info"),
                         line_number=line_no,
@@ -184,7 +204,9 @@ def _run_detect_secrets(tmp_file: str, code_lines: list[str]) -> tuple[list[RawS
                         tool=f"detect-secrets v{ver} (Secrets Engine)",
                         rule_id=re.sub(r"[^A-Za-z0-9]+", "_", stype).upper(),
                         rule_name=stype,
-                        raw_severity="CRITICAL",
+                        raw_severity="HIGH",
+                        mal_severity="CRITICAL",
+                        elevation_reason="Mal FinTech Policy elevates committed secrets in banking repos to CRITICAL.",
                         confidence="HIGH",
                         cwe_id="CWE-798",
                         cwe_link="https://cwe.mitre.org/data/definitions/798.html",
@@ -266,7 +288,9 @@ def _run_gitleaks_if_available(
                     tool="Gitleaks CLI (Secrets Scanner)",
                     rule_id=rule_id,
                     rule_name=str(item.get("Description", rule_id)),
-                    raw_severity="CRITICAL",
+                    raw_severity="HIGH",
+                    mal_severity="CRITICAL",
+                    elevation_reason="Mal FinTech Policy elevates committed secrets detected by Gitleaks to CRITICAL.",
                     confidence="HIGH",
                     cwe_id="CWE-798",
                     cwe_link="https://cwe.mitre.org/data/definitions/798.html",
@@ -313,17 +337,18 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
         if not stripped or stripped.startswith("#") or stripped.startswith("//"):
             continue
 
-        # 1. BOLA / IDOR: ORM or SQL lookup by id/assessment_id/account_id without user_id/customer_id/tenant_id scoping
+        # 1. BOLA / IDOR: ORM lookup by id/assessment_id/account_id without authenticated user/tenant filter
         if re.search(r"\.filter_by\s*\([^)]*\b(id|account_id|assessment_id|contract_id)\s*=", line):
             if not re.search(r"\b(user_id|customer_id|owner_id|tenant_id|authenticated_user_id)\b", line):
                 rule_hits.append({"rule": "MAL-BOLA-001", "line": line_no})
                 findings.append(
                     RawScanFinding(
                         finding_id=f"MAL-BOLA-001-L{line_no}",
-                        tool="Mal FinTech Policy Scanner v1.0",
+                        tool="Mal FinTech Policy Scanner v1.1",
                         rule_id="MAL-BOLA-001",
                         rule_name="missing_tenant_ownership_scope",
                         raw_severity="HIGH",
+                        mal_severity="HIGH",
                         confidence="HIGH",
                         cwe_id="CWE-639",
                         cwe_link="https://cwe.mitre.org/data/definitions/639.html",
@@ -333,7 +358,7 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
                     )
                 )
 
-        # 2. Plaintext PII / Emirates ID / IBAN / PAN logging
+        # 2. Plaintext banking PII logging
         if re.search(r"\b(logger\.\w+|logging\.\w+|print|console\.log)\s*\(", line):
             if re.search(r"\b(iban|emirates_id|card_number|cvv|passport|net_worth|zakat_total)\b", line, flags=re.IGNORECASE):
                 if "mask" not in line.lower():
@@ -341,10 +366,11 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
                     findings.append(
                         RawScanFinding(
                             finding_id=f"MAL-PII-LOG-002-L{line_no}",
-                            tool="Mal FinTech Policy Scanner v1.0",
+                            tool="Mal FinTech Policy Scanner v1.1",
                             rule_id="MAL-PII-LOG-002",
                             rule_name="plaintext_banking_pii_logging",
                             raw_severity="HIGH",
+                            mal_severity="HIGH",
                             confidence="HIGH",
                             cwe_id="CWE-532",
                             cwe_link="https://cwe.mitre.org/data/definitions/532.html",
@@ -364,10 +390,11 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
             findings.append(
                 RawScanFinding(
                     finding_id=f"MAL-SHARIAH-MATH-003-L{line_no}",
-                    tool="Mal FinTech Policy Scanner v1.0",
+                    tool="Mal FinTech Policy Scanner v1.1",
                     rule_id="MAL-SHARIAH-MATH-003",
                     rule_name="float_monetary_precision_drift",
                     raw_severity="MEDIUM",
+                    mal_severity="MEDIUM",
                     confidence="HIGH",
                     cwe_id="CWE-682",
                     cwe_link="https://cwe.mitre.org/data/definitions/682.html",
@@ -377,17 +404,18 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
                 )
             )
 
-        # 4. Non-Python JS/TS SQLi or code execution support
+        # 4. Non-Python JS/TS SQLi or unsafe execution
         if lower_file.endswith((".js", ".ts", ".jsx", ".tsx")):
             if re.search(r"(SELECT|INSERT|UPDATE|DELETE).*\$\{", line, flags=re.IGNORECASE):
                 rule_hits.append({"rule": "MAL-JS-SQLI-004", "line": line_no})
                 findings.append(
                     RawScanFinding(
                         finding_id=f"MAL-JS-SQLI-004-L{line_no}",
-                        tool="Mal FinTech Policy Scanner v1.0",
+                        tool="Mal FinTech Policy Scanner v1.1",
                         rule_id="MAL-JS-SQLI-004",
                         rule_name="template_literal_sql_injection",
                         raw_severity="CRITICAL",
+                        mal_severity="CRITICAL",
                         confidence="HIGH",
                         cwe_id="CWE-89",
                         cwe_link="https://cwe.mitre.org/data/definitions/89.html",
@@ -401,10 +429,11 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
                 findings.append(
                     RawScanFinding(
                         finding_id=f"MAL-JS-EXEC-005-L{line_no}",
-                        tool="Mal FinTech Policy Scanner v1.0",
+                        tool="Mal FinTech Policy Scanner v1.1",
                         rule_id="MAL-JS-EXEC-005",
                         rule_name="unsafe_js_execution",
                         raw_severity="CRITICAL",
+                        mal_severity="CRITICAL",
                         confidence="HIGH",
                         cwe_id="CWE-78",
                         cwe_link="https://cwe.mitre.org/data/definitions/78.html",
@@ -419,7 +448,7 @@ def _run_mal_fintech_rules(code: str, filename: str, code_lines: list[str]) -> t
         findings,
         ScannerToolTelemetry(
             name="Mal FinTech Policy Scanner (Domain AST/Pattern Rules)",
-            version="1.0.0",
+            version="1.1.0",
             status="executed",
             findings_count=len(findings),
             duration_ms=duration_ms,
@@ -452,22 +481,15 @@ def run_security_scan(code: str, filename: str = "service.py") -> ScanStageResul
         # 2. Real detect-secrets engine
         ds_findings, ds_tel, ds_raw = _run_detect_secrets(tmp_file, code_lines)
         tools_telemetry.append(ds_tel)
+        all_findings.extend(ds_findings)
         raw_outputs["detect_secrets"] = ds_raw
 
         # 3. Optional Gitleaks CLI (auto-enabled in Docker / Render)
         gl_findings, gl_tel, gl_raw = _run_gitleaks_if_available(tmp_dir, code_lines)
         if gl_tel is not None:
             tools_telemetry.append(gl_tel)
+            all_findings.extend(gl_findings)
             raw_outputs["gitleaks"] = gl_raw
-
-        # Deduplicate overlapping secret detections on the same line (preferring highest detail)
-        secret_lines_from_bandit = {f.line_number for f in b_findings if f.cwe_id == "CWE-798" or f.rule_id in {"B105", "B106", "B107"}}
-        for sf in ds_findings + gl_findings:
-            if sf.line_number in secret_lines_from_bandit:
-                # Keep detect-secrets/gitleaks finding too only if distinct tool adds proof, otherwise enrich
-                all_findings.append(sf)
-            else:
-                all_findings.append(sf)
 
         # 4. Mal FinTech & Islamic Finance Policy Rules
         m_findings, m_tel, m_raw = _run_mal_fintech_rules(code, safe_name, code_lines)
@@ -475,23 +497,25 @@ def run_security_scan(code: str, filename: str = "service.py") -> ScanStageResul
         all_findings.extend(m_findings)
         raw_outputs["mal_fintech_rules"] = m_raw
 
-    # Deduplicate identical (cwe_id, line_number) while keeping multi-tool provenance clear
+    # Deduplicate identical (cwe_id, line_number) while preserving authentic raw_severity & highest mal_severity
     deduped: list[RawScanFinding] = []
     seen: dict[tuple[str, int], RawScanFinding] = {}
-    sev_rank = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
     for f in all_findings:
         k = (f.cwe_id, f.line_number)
         if k in seen:
             existing = seen[k]
             if f.tool not in existing.tool:
                 existing.tool = f"{existing.tool} + {f.tool}"
-            if sev_rank[f.raw_severity] > sev_rank[existing.raw_severity]:
+            if _SEV_RANK[f.raw_severity] > _SEV_RANK[existing.raw_severity]:
                 existing.raw_severity = f.raw_severity
+            if _SEV_RANK[f.mal_severity] > _SEV_RANK[existing.mal_severity]:
+                existing.mal_severity = f.mal_severity
+                existing.elevation_reason = f.elevation_reason or existing.elevation_reason
         else:
             seen[k] = f
             deduped.append(f)
 
-    deduped.sort(key=lambda x: (-sev_rank[x.raw_severity], x.line_number))
+    deduped.sort(key=lambda x: (-_SEV_RANK[x.mal_severity], -_SEV_RANK[x.raw_severity], x.line_number))
     total_ms = max(1, int((time.perf_counter() - t0) * 1000))
 
     return ScanStageResult(

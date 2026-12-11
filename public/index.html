@@ -28,6 +28,15 @@
   </header>
 
   <main class="container">
+    <!-- Fallback Mode Transparency Banner (Auto-shown only when no server/BYOK LLM credential is active) -->
+    <div class="fallback-banner hidden" id="fallback-banner" role="status">
+      <div>
+        <strong>Deterministic Fallback Mode Active:</strong>
+        Real <strong>Bandit AST SAST</strong> and <strong>detect-secrets</strong> are executing live on the server, while Stage 1 &amp; Stage 4 are using Mal's local deterministic classifier because no server LLM key is set yet. Configure <strong>Vertex AI</strong> (<code>VERTEX_API_KEY</code> or <code>GOOGLE_SERVICE_ACCOUNT_JSON_B64</code>) in Vercel Environment Variables or enter a session-only key via <strong>LLM Settings (BYOK)</strong> for live LLM inference.
+      </div>
+      <button class="btn btn-secondary btn-xs" id="banner-open-llm" type="button">Configure Live LLM</button>
+    </div>
+
     <!-- Scenario Selector Bar -->
     <section class="panel scenario-panel">
       <div class="section-header">
@@ -354,21 +363,21 @@
       <div class="modal-form">
         <label for="llm-provider">Provider</label>
         <select id="llm-provider">
-          <option value="auto">Auto (Server Env / Built-in Fallback)</option>
+          <option value="auto">Auto (Server Env: Vertex AI / Gemini / OpenAI / Fallback)</option>
+          <option value="vertex">Google Cloud Vertex AI Express (gemini-2.5-flash)</option>
+          <option value="gemini">Google AI Studio Gemini (gemini-2.5-flash)</option>
           <option value="openai">OpenAI (gpt-4o-mini)</option>
           <option value="anthropic">Anthropic (claude-3-5-haiku-latest)</option>
-          <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
           <option value="groq">Groq Open Models (llama-3.3-70b-versatile)</option>
           <option value="openrouter">OpenRouter Open Models</option>
-          <option value="ollama">Local Ollama (http://127.0.0.1:11434)</option>
           <option value="fallback">Force Deterministic Fallback Engine</option>
         </select>
 
         <label for="llm-model">Model Override (Optional)</label>
-        <input id="llm-model" type="text" placeholder="Leave blank for provider default" />
+        <input id="llm-model" type="text" placeholder="Leave blank for provider default (e.g. gemini-2.5-flash)" />
 
-        <label for="llm-key">API Key or Ollama Base URL (Session-Only)</label>
-        <input id="llm-key" type="password" placeholder="sk-... / gsk_... / AIza... / http://127.0.0.1:11434" />
+        <label for="llm-key">API Key (Session-Only — Local Ollama is server-env only for SSRF safety)</label>
+        <input id="llm-key" type="password" placeholder="AQ... / AIza... / sk-... / gsk_..." />
       </div>
       <div class="modal-foot">
         <button class="btn btn-ghost btn-sm" id="reset-llm-settings" type="button">Reset to Auto</button>
@@ -378,7 +387,7 @@
   </div>
 
   <footer class="footer">
-    <span>Mal AI-Native Secure SDLC Prototype · CBUAE IA &amp; UAE PDPL Aligned · Real Bandit AST + detect-secrets + Deterministic Merge Gate</span>
+    <span>Mal AI-Native Secure SDLC Prototype · CBUAE Decree-Law No. 14/2018 &amp; UAE CSC/NESA IA Aligned · Real Bandit AST + detect-secrets + Deterministic Merge Gate</span>
   </footer>
 
   <script src="/app.js"></script>

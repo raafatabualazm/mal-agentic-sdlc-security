@@ -663,3 +663,26 @@ textarea:focus, input:focus, select:focus { border-color: var(--emerald); }
   color: var(--muted);
   font-size: 12px;
 }
+
+.fallback-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+  border-left: 4px solid var(--gold);
+  border-radius: 10px;
+  padding: 11px 15px;
+  font-size: 12.5px;
+  color: #fef3c7;
+}
+.fallback-banner code {
+  font-family: var(--font-mono);
+  font-size: 11.2px;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #fde047;
+}

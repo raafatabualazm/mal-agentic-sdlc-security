@@ -68,6 +68,8 @@ class RawScanFinding(BaseModel):
     rule_id: str
     rule_name: str
     raw_severity: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+    mal_severity: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+    elevation_reason: Optional[str] = None
     confidence: Literal["HIGH", "MEDIUM", "LOW"]
     cwe_id: str
     cwe_link: Optional[str] = None

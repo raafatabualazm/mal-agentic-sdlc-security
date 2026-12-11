@@ -10,6 +10,7 @@ from mal_core.models import (
     GateDecisionResult,
     RemediationBrief,
     RemediationStep,
+    ScanStageResult,
     TriagedFinding,
     TriageSummaryJSON,
 )
@@ -35,14 +36,14 @@ _PLAIN_ENGLISH_GUIDES: dict[str, tuple[str, str]] = {
     ),
     "CWE-639": (
         "The endpoint fetches a customer's Zakat or account record by ID without checking whether the signed-in user owns it (IDOR/BOLA).",
-        "Bind every query to the authenticated principal (`filter_by(id=record_id, user_id=authenticated_user_id)`) and return 403/404 if missing.",
+        "Bind every query to the authenticated principal (`filter_by(id=record_id, user_id=authenticated_user_id)`) and return 404 if missing.",
     ),
     "CWE-532": (
         "Sensitive banking PII (IBAN, Emirates ID, or Zakat wealth figures) is printed directly to plaintext logs.",
         "Mask identifiers to their last 4 characters before logging and strip PII fields from debug telemetry.",
     ),
     "CWE-327": (
-        "Weak MD5/SHA-1 hashing is easily forged and fails CBUAE cryptographic integrity standards.",
+        "Weak MD5/SHA-1 hashing is easily forged and fails UAE CSC/NESA IA cryptographic integrity standards.",
         "Replace `hashlib.md5` with `hashlib.sha256` (or `hmac.new(..., hashlib.sha256)` for tamper-evident receipts).",
     ),
     "CWE-400": (
@@ -114,20 +115,50 @@ def evaluate_merge_gate(
     artifact: CodeArtifactResult,
     service_domain: str,
     scenario_id: Optional[str] = None,
+    scan_result: Optional[ScanStageResult] = None,
 ) -> GateDecisionResult:
     """
     Deterministic Policy-as-Code Gate (MAL-POL-GATE-001).
-    Rule: ANY finding rated Critical or High AUTOMATICALLY blocks the merge and generates
-    a plain-English developer remediation brief — independent of LLM wording.
+    Rule: ANY finding rated Critical or High in EITHER the triaged summary OR the independent
+    raw/Mal scanner output AUTOMATICALLY blocks the merge and generates a plain-English
+    developer remediation brief — guaranteeing an LLM cannot bypass policy enforcement.
     """
     t0 = time.perf_counter()
     now_utc = datetime.now(timezone.utc).isoformat()
 
-    blocking_findings = [f for f in triage.findings if f.severity in {"Critical", "High"}]
+    triaged_blockers = [f for f in triage.findings if f.severity in {"Critical", "High"}]
+    blocker_ids = [f.finding_id for f in triaged_blockers]
+    blocker_id_set = set(blocker_ids)
+
+    # Independent cross-check against raw/Mal scanner severities (defense-in-depth against tampered triage)
+    scanner_override_findings: list[TriagedFinding] = []
+    deterministic_override = False
+    if scan_result is not None:
+        for rf in scan_result.findings:
+            if rf.raw_severity in {"CRITICAL", "HIGH"} or rf.mal_severity in {"CRITICAL", "HIGH"}:
+                if rf.finding_id not in blocker_id_set:
+                    deterministic_override = True
+                    blocker_id_set.add(rf.finding_id)
+                    blocker_ids.append(rf.finding_id)
+                    eff = "Critical" if "CRITICAL" in {rf.raw_severity, rf.mal_severity} else "High"
+                    scanner_override_findings.append(
+                        TriagedFinding(
+                            finding_id=rf.finding_id,
+                            title=f"{rf.rule_name.replace('_', ' ').title()} ({rf.rule_id})",
+                            severity=eff,  # type: ignore[arg-type]
+                            cwe_reference=f"{rf.cwe_id}: {rf.rule_name}",
+                            islamic_finance_context_note="Deterministic gate override: raw scanner Critical/High finding enforced regardless of triage summary.",
+                            merge_recommendation="block",
+                            line_number=rf.line_number,
+                            scanner_source=rf.tool,
+                            exploitability_rationale=rf.message,
+                        )
+                    )
+
+    all_blocking = triaged_blockers + scanner_override_findings
     medium_findings = [f for f in triage.findings if f.severity == "Medium"]
 
-    deterministic_override = False
-    if blocking_findings:
+    if all_blocking:
         decision = "BLOCK"
         merge_allowed = False
         ci_exit_code = 2
@@ -144,13 +175,13 @@ def evaluate_merge_gate(
 
     receipt_material = (
         f"MAL-POL-GATE-001|{artifact.sha256}|{decision}|"
-        f"{','.join(f.finding_id for f in blocking_findings)}|{now_utc}"
+        f"{','.join(blocker_ids)}|{now_utc}"
     )
     audit_sha = hashlib.sha256(receipt_material.encode("utf-8")).hexdigest()
 
     remediation_brief: Optional[RemediationBrief] = None
     if decision in {"BLOCK", "WARN"}:
-        target_findings = blocking_findings if blocking_findings else medium_findings
+        target_findings = all_blocking if all_blocking else medium_findings
         steps = [_build_remediation_step(i, tf) for i, tf in enumerate(target_findings, start=1)]
 
         preset_patch = None
@@ -160,12 +191,12 @@ def evaluate_merge_gate(
 
         if decision == "BLOCK":
             headline = (
-                f"Merge Automatically Blocked — {len(blocking_findings)} Critical/High Security "
+                f"Merge Automatically Blocked — {len(all_blocking)} Critical/High Security "
                 f"Issue(s) Must Be Fixed Before Release"
             )
             plain_summary = (
                 f"Your agent-generated change in '{artifact.filename}' cannot merge to main yet because "
-                f"our automated security gate found {len(blocking_findings)} Critical or High risk issue(s). "
+                f"our deterministic policy gate found {len(all_blocking)} Critical or High risk issue(s). "
                 "Follow the plain-English checklist below — or feed the self-healing prompt back to your coding "
                 "agent — and push a fresh commit to clear the gate automatically."
             )
@@ -198,8 +229,8 @@ def evaluate_merge_gate(
         decision=decision,  # type: ignore[arg-type]
         merge_allowed=merge_allowed,
         ci_exit_code=ci_exit_code,
-        blocking_findings_count=len(blocking_findings),
-        high_critical_ids=[f.finding_id for f in blocking_findings],
+        blocking_findings_count=len(all_blocking),
+        high_critical_ids=blocker_ids,
         deterministic_override_triggered=deterministic_override,
         audit_receipt_sha256=audit_sha,
         evaluated_at_utc=now_utc,

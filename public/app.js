@@ -50,6 +50,10 @@
       const dsVer = data.scanners?.detect_secrets || "active";
       $("health-scanners").textContent = `Bandit ${bVer} · detect-secrets ${dsVer}`;
       $("health-llm").textContent = data.llm_router?.label || "Router Ready";
+      const banner = $("fallback-banner");
+      if (banner) {
+        banner.classList.toggle("hidden", data.llm_router?.mode === "live_llm");
+      }
     } catch {
       $("health-llm").textContent = "Backend Unreachable";
     }
@@ -350,7 +354,8 @@
         <table class="scan-table">
           <thead>
             <tr>
-              <th>Severity</th>
+              <th>Tool Raw Severity</th>
+              <th>Mal Policy Rating</th>
               <th>Tool &amp; Rule</th>
               <th>CWE</th>
               <th>Line</th>
@@ -363,6 +368,10 @@
                 (f) => `
               <tr>
                 <td><span class="badge-pill ${severityClass(f.raw_severity)}">${escapeHtml(f.raw_severity)}</span></td>
+                <td>
+                  <span class="badge-pill ${severityClass(f.mal_severity)}">${escapeHtml(f.mal_severity)}</span>
+                  ${f.elevation_reason ? `<div class="small muted mt-8" title="${escapeHtml(f.elevation_reason)}">Elevated by Mal Policy</div>` : ""}
+                </td>
                 <td>
                   <div style="font-weight:600;">${escapeHtml(f.tool)}</div>
                   <div class="mono small muted">${escapeHtml(f.rule_id)} · ${escapeHtml(f.rule_name)}</div>
@@ -536,12 +545,15 @@
   });
 
   // BYOK LLM Modal
-  $("open-llm-modal").addEventListener("click", () => {
+  const openModal = () => {
     $("llm-provider").value = sessionStorage.getItem("mal_llm_provider") || "auto";
     $("llm-model").value = sessionStorage.getItem("mal_llm_model") || "";
     $("llm-key").value = sessionStorage.getItem("mal_llm_key") || "";
     $("llm-modal").classList.remove("hidden");
-  });
+  };
+  $("open-llm-modal").addEventListener("click", openModal);
+  const bannerBtn = $("banner-open-llm");
+  if (bannerBtn) bannerBtn.addEventListener("click", openModal);
   $("close-llm-modal").addEventListener("click", () => $("llm-modal").classList.add("hidden"));
   $("save-llm-settings").addEventListener("click", () => {
     sessionStorage.setItem("mal_llm_provider", $("llm-provider").value);

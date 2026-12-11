@@ -23,9 +23,9 @@ import subprocess
 
 logger = logging.getLogger("mal.murabaha")
 
-# Simulated hardcoded settlement credential (non-production synthetic value)
-CBUAE_SETTLEMENT_API_SECRET = "mal_sim_aani_secret_9f8e7d6c5b4a3210fedcba9876543210"
-LEDGER_DB_URL = "postgresql://mal_murabaha_svc:SimLedgerPass9921@10.24.0.18:5432/murabaha"
+# SYNTHETIC DEMO FIXTURE — NOT A REAL CREDENTIAL (triggers real Bandit B105 & detect-secrets)
+CBUAE_SETTLEMENT_API_SECRET = "mal_sim_aani_secret_9f8e7d6c5b4a3210fedcba9876543210"  # pragma: synthetic-demo
+LEDGER_DB_URL = "postgresql://mal_murabaha_svc:SimLedgerPass9921@10.24.0.18:5432/murabaha"  # pragma: synthetic-demo
 
 
 def execute_murabaha_payout(contract_id: str, supplier_iban: str, emirates_id: str, amount_aed: str):
